@@ -1,0 +1,72 @@
+name: Daily Briefing
+
+on:
+  schedule:
+    # 14:00 UTC = 7:00 AM PDT (Mar-Nov) / 6:00 AM PST (Nov-Mar)
+    # See BRIEFING.md "DST behavior" if you need exact 7am year-round.
+    - cron: '0 14 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run: build the briefing but do not send Slack or commit the file'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-briefing
+  cancel-in-progress: false
+
+jobs:
+  brief:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TZ: America/Los_Angeles
+      DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Claude Code CLI
+        run: npm install -g @anthropic-ai/claude-code
+
+      - name: Restore Claude OAuth credentials
+        env:
+          CLAUDE_OAUTH_CREDENTIALS: ${{ secrets.CLAUDE_OAUTH_CREDENTIALS }}
+        run: bash scripts/restore-credentials.sh
+
+      - name: Verify subscription auth (no API key)
+        run: bash scripts/healthcheck.sh
+
+      - name: Run briefing
+        env:
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_TEAM_ID: ${{ secrets.SLACK_TEAM_ID }}
+          HUBSPOT_ACCESS_TOKEN: ${{ secrets.HUBSPOT_ACCESS_TOKEN }}
+          GOOGLE_OAUTH_CREDENTIALS: ${{ secrets.GOOGLE_OAUTH_CREDENTIALS }}
+          GMAIL_OAUTH_CREDENTIALS: ${{ secrets.GMAIL_OAUTH_CREDENTIALS }}
+        run: bash scripts/run-briefing.sh
+
+      - name: Commit briefing markdown
+        if: ${{ !inputs.dry_run }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [[ -n "$(git status --porcelain briefings/)" ]]; then
+            git add briefings/
+            git commit -m "briefing: $(TZ=America/Los_Angeles date +%Y-%m-%d)"
+            git pull --rebase origin "${GITHUB_REF_NAME}" || true
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          else
+            echo "No briefing file produced — nothing to commit."
+          fi
