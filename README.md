@@ -120,6 +120,12 @@ If you'd like to see this in action, I demonstrated it on [Claire Vo's "How I AI
 * **Correct File Tagging:** Always ensure you're accurately tagging the PRD filename (e.g., `@MyFeature-PRD.md`) when generating tasks.
 * **Patience and Iteration:** AI is a powerful tool, but it's not magic. Be prepared to guide, correct, and iterate. This workflow is designed to make that iteration process smoother.
 
+## 📅 Daily Briefing Automation
+
+This repo also hosts a **cloud-scheduled daily morning briefing** (Mon–Fri, 7am PT) that uses the Claude Code CLI in headless mode against a Claude Max subscription (no API key billing). It pulls from Google Calendar, Gmail, Slack, and HubSpot, posts a Slack DM, and commits a markdown copy to `briefings/`.
+
+See **[`BRIEFING.md`](BRIEFING.md)** for setup, secrets, MCP configuration, verification of subscription billing, and the OAuth token rotation runbook.
+
 ## 🤝 Contributing
 
 Got ideas to improve these `.mdc` files or have new ones that fit this workflow? Contributions are welcome!
